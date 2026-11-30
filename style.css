@@ -136,6 +136,16 @@ main {
   width: 100%;
 }
 
+/* 頁尾的出處連結（迷你模式不顯示） */
+footer {
+  padding: 0 14px 10px;
+  text-align: center;
+}
+
+footer a {
+  color: inherit;
+}
+
 /* 拖曳把手：疊在兩欄中間那道空隙上，平常看不見，滑鼠移上去或拖的時候才出現一條線 */
 .split {
   display: none;
@@ -842,6 +852,7 @@ dialog a {
 /* 迷你模式：視窗高度很矮時只留畫面、歌名和控制鈕 */
 @media (max-height: 520px) {
   header,
+  footer,
   main > .split,
   main > section:not(#playerPanel) {
     display: none;

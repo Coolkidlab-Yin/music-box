@@ -1,0 +1,11 @@
+# The hosted copy only needs the web page itself (index.html, style.css, app.js, manifest.json, icons/).
+# Everything below is for running Music Box on your own computer and is not uploaded.
+data/
+ambient-extension/
+serve.pyw
+*.cmd
+README.md
+LICENSE
+docs/
+.prettierrc.json
+.ruff_cache/
