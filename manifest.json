@@ -1,0 +1,17 @@
+{
+  "name": "Music Box",
+  "short_name": "Music Box",
+  "description": "用 YouTube 播自己建的歌單",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay"],
+  "theme_color": "#080a18",
+  "background_color": "#080a18",
+  "lang": "zh-Hant",
+  "icons": [
+    { "src": "icons/icon-192.png?v=1", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png?v=1", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

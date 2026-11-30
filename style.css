@@ -1,0 +1,943 @@
+/* Music Box 樣式：深色玻璃風。
+   段落順序：變數 → 底層 → 背景 → 版面 → 玻璃面板 → 按鈕與輸入 → 清單列 → 播放器 → 選單與對話框 → 視窗尺寸 */
+
+/* ---------- 變數 ---------- */
+:root {
+  color-scheme: dark;
+  --text: #f5f5f7;
+  --dim: rgba(235, 235, 245, 0.62);
+  --acc: #64d2ff;
+  --on-acc: #04141c;
+  --hot: #ff6b8b;
+  --fill: rgba(255, 255, 255, 0.1);
+  --fill-strong: rgba(255, 255, 255, 0.2);
+  --edge: rgba(255, 255, 255, 0.16);
+  --field: rgba(0, 0, 0, 0.25);
+  --radius-panel: 22px;
+  --radius-item: 12px;
+}
+
+/* ---------- 底層 ---------- */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #080a18;
+  color: var(--text);
+  font:
+    15px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    'SF Pro Text',
+    'Segoe UI',
+    'PingFang TC',
+    'Microsoft JhengHei',
+    sans-serif;
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+ul,
+ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* 單行截斷、次要文字 */
+.t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c {
+  color: var(--dim);
+  font-size: 12px;
+}
+
+/* ---------- 背景 ----------
+   沒播放時是彩色光暈；播放時疊上那首歌封面的模糊放大版；裝了背景光擴充功能的瀏覽器改疊影片的即時畫面 */
+#amb {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background:
+    radial-gradient(60vmax 60vmax at 10% 5%, #3848d6 0%, transparent 60%),
+    radial-gradient(50vmax 50vmax at 92% 15%, #a836cf 0%, transparent 60%),
+    radial-gradient(60vmax 60vmax at 60% 105%, #0e9aa8 0%, transparent 60%), #080a18;
+}
+
+#art,
+#live {
+  position: absolute;
+  inset: -15%;
+  filter: blur(80px) saturate(1.8) brightness(0.45);
+  opacity: 0;
+  transition: opacity 1.2s;
+}
+
+#art {
+  background: center / cover;
+}
+
+/* 影片的即時畫面（只有幾十個色塊，見 app.js 的「即時背景」）；有在收的時候蓋過封面 */
+#live {
+  width: 130%;
+  height: 130%;
+  object-fit: cover;
+}
+
+/* ---------- 版面 ---------- */
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+}
+
+#sleepInfo {
+  margin-left: auto;
+}
+
+/* 左右兩欄的寬度可以拖（app.js 的「版面調整」把拖出來的值寫進 --col-lists、--col-side）；
+   這裡再夾一次上下限，視窗變小時存下來的寬度才不會把中間那欄擠掉 */
+main {
+  --w-lists: clamp(160px, var(--col-lists, 280px), 30vw);
+  /* 上限：扣掉左欄、兩道空隙和邊距之後，至少留 280px 給中間的歌曲欄 */
+  --w-side: clamp(280px, var(--col-side, 380px), calc(100vw - var(--w-lists) - 336px));
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--w-lists) minmax(0, 1fr) var(--w-side);
+  grid-template-areas:
+    'lists player tracks'
+    'find player tracks';
+  gap: 14px;
+  padding: 0 14px 14px;
+  width: 100%;
+}
+
+/* 拖曳把手：疊在兩欄中間那道空隙上，平常看不見，滑鼠移上去或拖的時候才出現一條線 */
+.split {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 14px;
+  width: 14px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* 換位置的把手：面板頂端中間一條短線，滑鼠移到面板上才出現；按住拖到另一個面板上，兩個交換 */
+.grip {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 56px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translateX(-50%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip::after {
+  content: '';
+  position: absolute;
+  inset: 5px 8px;
+  border-radius: 2px;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+section:hover > .grip::after {
+  opacity: 0.3;
+}
+
+.grip:hover::after,
+.grip:focus-visible::after,
+.swap-from > .grip::after {
+  opacity: 0.75;
+}
+
+.grip:focus-visible {
+  outline: none;
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+/* 拖把手的期間：影片的框不接滑鼠（不然事件會被它吃掉），也不要反白到文字 */
+.layout-drag {
+  user-select: none;
+}
+
+.layout-drag iframe {
+  pointer-events: none;
+}
+
+/* 拖的時候：被拖的面板變淡，滑鼠底下那個要交換的面板亮框 */
+.swap-from {
+  opacity: 0.55;
+}
+
+.swap-to {
+  outline: 2px solid var(--acc);
+  outline-offset: -2px;
+}
+
+.split[data-col='lists'] {
+  left: calc(14px + var(--w-lists));
+}
+
+.split[data-col='side'] {
+  right: calc(14px + var(--w-side));
+}
+
+.split::after {
+  content: '';
+  position: absolute;
+  inset: 16px 5px;
+  border-radius: 2px;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.split:hover::after {
+  opacity: 0.25;
+}
+
+.split:focus-visible {
+  outline: none;
+}
+
+.split:focus-visible::after,
+.split.dragging::after {
+  opacity: 0.6;
+}
+
+section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px;
+}
+
+#listsPanel {
+  grid-area: lists;
+}
+
+#tracksPanel {
+  grid-area: tracks;
+}
+
+#playerPanel {
+  grid-area: player;
+}
+
+#findPanel {
+  grid-area: find;
+}
+
+.scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.head h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.head .pri {
+  margin-left: auto;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.bar > button,
+.bar > .c {
+  flex: none;
+}
+
+/* ---------- 玻璃面板 ---------- */
+section,
+dialog,
+#menu {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05) 40%), rgba(16, 18, 36, 0.4);
+  backdrop-filter: blur(30px) saturate(180%);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-panel);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 24px 48px -24px rgba(0, 0, 0, 0.7);
+  color: var(--text);
+}
+
+/* ---------- 按鈕與輸入 ---------- */
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--fill);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.1s;
+}
+
+button:hover {
+  background: var(--fill-strong);
+}
+
+button:active {
+  transform: scale(0.95);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+button svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+/* 線條畫的圖示（隨機、循環、鉛筆） */
+svg.line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 圓形圖示鈕 */
+button.ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+}
+
+/* 主要動作，以及按下去是「開著」狀態的開關 */
+button.pri,
+button[aria-pressed='true'] {
+  background: var(--acc);
+  border-color: transparent;
+  color: var(--on-acc);
+  font-weight: 600;
+}
+
+button.pri {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+/* 不搶眼的小鈕（刪除、改名） */
+button.x {
+  background: none;
+  border: none;
+  color: var(--dim);
+  padding: 4px 8px;
+}
+
+button.x:hover {
+  background: none;
+  color: var(--hot);
+}
+
+#renameBtn:hover {
+  color: var(--acc);
+}
+
+#renameBtn svg {
+  width: 15px;
+  height: 15px;
+}
+
+input,
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-item);
+  padding: 8px 12px;
+}
+
+input {
+  width: 100%;
+  min-width: 0;
+}
+
+input[type='checkbox'] {
+  width: auto;
+  accent-color: var(--acc);
+}
+
+input::placeholder {
+  color: var(--dim);
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px rgba(100, 210, 255, 0.3);
+}
+
+/* ---------- 清單列（歌單、歌曲、搜尋結果共用） ---------- */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-item);
+  transition: background 0.15s;
+}
+
+.row:hover {
+  background: var(--fill);
+}
+
+.row.on {
+  background: var(--fill-strong);
+}
+
+.row.on .t:not(.c) {
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.row .main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.row .main:active {
+  transform: none;
+}
+
+.row img {
+  flex: none;
+  width: 64px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #000;
+}
+
+.row .txt {
+  min-width: 0;
+}
+
+.row .add {
+  flex: none;
+  margin-left: auto;
+}
+
+#lists .main {
+  justify-content: space-between;
+}
+
+.empty {
+  padding: 6px 8px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+/* 拖曳：歌曲列可以抓，放下的位置用藍線標出來；拖到歌單上整列亮起 */
+#tracks .row[draggable='true'] {
+  cursor: grab;
+}
+
+.dragging .row > * {
+  pointer-events: none; /* 拖曳中只讓整列收事件，不然滑過子元素會一直閃 */
+}
+
+.row.drop-before {
+  box-shadow: inset 0 2px 0 var(--acc);
+}
+
+.row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--acc);
+}
+
+.row.drop-into {
+  background: var(--fill-strong);
+  box-shadow: inset 0 0 0 2px var(--acc);
+}
+
+/* ---------- 播放器 ---------- */
+#playerBox {
+  flex: none;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 12px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #000;
+  box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.8);
+}
+
+#playerBox iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#nowT {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.ctl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0 0;
+}
+
+#toggleBtn {
+  justify-content: center; /* 它同時是 .pri（橫向排列、預設靠左），要自己置中 */
+  width: 52px;
+  height: 52px;
+}
+
+#toggleBtn svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* 播放鍵依狀態只顯示一個圖示 */
+#toggleBtn[data-playing] .i-play,
+#toggleBtn:not([data-playing]) .i-pause {
+  display: none;
+}
+
+#msg {
+  min-height: 1.5em;
+  margin: 0 0 6px;
+  color: var(--hot);
+  font-size: 13px;
+}
+
+/* ---------- 歌詞 ----------
+   在播放器面板最下面。面板夠高（播放器在整欄高的格子）時吃掉剩下的高度，否則只露出幾行 */
+#lyrics {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 168px;
+  margin-top: 12px;
+  /* 上下留白，第一句和最後一句才捲得到正中間 */
+  padding-block: 62px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  text-align: center;
+  /* 上下兩端淡出，歌詞像是從邊緣滑進來 */
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+
+#lyrics p {
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--dim);
+  font-size: 15px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color 0.3s;
+}
+
+#lyrics p:hover {
+  color: var(--text);
+}
+
+#lyrics p.on {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* 沒有時間軸的歌詞、和「查詢中／找不到」的提示：不能點 */
+#lyrics.plain p,
+#lyrics p.note {
+  cursor: default;
+}
+
+#lyrics p.note {
+  font-size: 13px;
+}
+
+#lyricsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+#lyricsBar[hidden] {
+  display: none;
+}
+
+#lyricsBar button {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+/* 沒有時間軸的歌詞用不到調時間的按鈕，只留來源 */
+#lyricsBar.plain button {
+  display: none;
+}
+
+#lyricsBar a {
+  margin-left: 6px;
+}
+
+/* ---------- 選單與對話框 ---------- */
+#menu {
+  inset: 58px 14px auto auto;
+  width: 250px;
+  margin: 0;
+  padding: 10px;
+}
+
+#menu:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#menu button {
+  border-radius: var(--radius-item);
+  text-align: left;
+}
+
+#menu label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 2px 14px;
+}
+
+#menu p {
+  margin: 0;
+  padding: 0 14px;
+}
+
+dialog {
+  width: 92vw;
+  max-width: 440px;
+  padding: 20px;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+}
+
+dialog ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+dialog a {
+  color: var(--acc);
+}
+
+/* 「儲存」在原始碼裡排第一個，按 Enter 才會是儲存；畫面上用反向排列放回右邊 */
+.actions {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+/* ---------- 視窗尺寸 ---------- */
+/* 有滑鼠時，刪除鈕移上去才出現 */
+@media (hover: hover) {
+  .row .x {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .row:hover .x,
+  .row .x:focus-visible {
+    opacity: 1;
+  }
+}
+
+/* 寬視窗：整頁不捲，三塊玻璃各自捲，播放器永遠看得到 */
+@media (min-width: 901px) {
+  body {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  main {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .split {
+    display: block;
+  }
+
+  /* 播放器在上下疊的那一欄、欄又拉得很寬時，畫面不要高到把同欄另一個面板擠不見 */
+  #playerBox {
+    max-height: 62vh;
+  }
+}
+
+/* 寬視窗（迷你模式除外）：四個面板可以互換位置。格子是 a 左欄上、b 左欄下、c 中欄、d 右欄，
+   每個面板在哪一格由 app.js 的「版面調整」寫在 data-slot；左欄上下怎麼分高度寫在 --rows */
+@media (min-width: 901px) and (min-height: 521px) {
+  main {
+    grid-template-areas:
+      'a c d'
+      'b c d';
+    grid-template-rows: var(--rows, minmax(0, 2fr) minmax(0, 3fr));
+  }
+
+  :is(#listsPanel, #tracksPanel, #playerPanel, #findPanel)[data-slot='a'] {
+    grid-area: a;
+  }
+
+  :is(#listsPanel, #tracksPanel, #playerPanel, #findPanel)[data-slot='b'] {
+    grid-area: b;
+  }
+
+  :is(#listsPanel, #tracksPanel, #playerPanel, #findPanel)[data-slot='c'] {
+    grid-area: c;
+  }
+
+  :is(#listsPanel, #tracksPanel, #playerPanel, #findPanel)[data-slot='d'] {
+    grid-area: d;
+  }
+
+  .grip {
+    display: block;
+  }
+
+  /* 播放器放到整欄高的格子時：畫面照 16:9 盡量放大，欄不夠高才壓扁（影片本身不會變形，只是上下留黑） */
+  #playerPanel:is([data-slot='c'], [data-slot='d']) #playerBox {
+    flex: 0 1 auto;
+    min-height: 120px;
+    max-height: none;
+  }
+}
+
+/* 窄視窗與手機：單欄。播放器黏在畫面上方，下面的歌單怎麼捲它都在 */
+@media (max-width: 900px) {
+  main {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'player'
+      'find'
+      'lists'
+      'tracks';
+  }
+
+  #playerPanel {
+    position: sticky;
+    top: 8px;
+    z-index: 1;
+  }
+
+  /* 播放器黏在上面佔位置，歌詞只露兩行，調時間的按鈕收掉 */
+  #lyrics {
+    min-height: 68px;
+    padding-block: 18px;
+  }
+
+  #lyricsBar {
+    display: none;
+  }
+}
+
+/* 觸控裝置：iPhone 會在字小於 16px 的輸入框自動把整頁放大，所以把字放到 16px */
+@media (pointer: coarse) {
+  input,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* 迷你模式：視窗高度很矮時只留畫面、歌名和控制鈕 */
+@media (max-height: 520px) {
+  header,
+  main > .split,
+  main > section:not(#playerPanel) {
+    display: none;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  main {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'player';
+    padding: 8px;
+  }
+
+  #playerPanel {
+    position: static;
+    padding: 10px;
+  }
+
+  #playerBox {
+    flex: 1;
+    min-height: 0;
+    aspect-ratio: auto;
+    margin-bottom: 8px;
+  }
+
+  #lyrics,
+  #lyricsBar {
+    display: none;
+  }
+
+  .ctl {
+    margin: 6px 0 0;
+  }
+}
+
+/* 安裝成 App 後視窗的標題列會收掉：頂列兼當拖曳視窗的把手，並讓出右上角的視窗按鈕 */
+@media (display-mode: window-controls-overlay) {
+  header {
+    -webkit-app-region: drag;
+    app-region: drag;
+    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px);
+  }
+
+  header button {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+
+  /* 右上角視窗按鈕那一塊只能是單色（app.js 的「視窗配色」算給瀏覽器的），背景卻是漸層：
+     在它周圍鋪一片同色、往左往下淡出，接縫才不會露出來 */
+  #amb::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: calc(var(--wco-w, 0px) + 160px);
+    height: calc(var(--wco-h, 0px) + 90px);
+    background: var(--tint, transparent);
+    mask-image:
+      linear-gradient(to right, transparent, #000 160px),
+      linear-gradient(to bottom, #000 var(--wco-h, 0px), transparent);
+    mask-composite: intersect;
+  }
+}
+
+/* 迷你模式下頂列原本整個藏起來，但沒有標題列時視窗會沒地方抓，所以留一條細的 */
+@media (display-mode: window-controls-overlay) and (max-height: 520px) {
+  header {
+    display: flex;
+    min-height: env(titlebar-area-height, 32px);
+    padding-block: 0;
+  }
+
+  #menuBtn,
+  #sleepInfo {
+    display: none;
+  }
+
+  h1 {
+    font-size: 13px;
+  }
+}
+
+/* 系統設定了「減少透明度」時改成不透明面板 */
+@media (prefers-reduced-transparency: reduce) {
+  section,
+  dialog,
+  #menu {
+    background: #161a30;
+    backdrop-filter: none;
+  }
+}

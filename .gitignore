@@ -1,0 +1,23 @@
+# Your playlists. The server writes them here the first time you add a song.
+# Personal data: never commit or share this folder.
+data/
+
+# Python
+__pycache__/
+*.pyc
+
+# Lint caches (they record real paths from the machine that ran the linter)
+.ruff_cache/
+
+# Env / secrets
+.env
+.env.*
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Working notes: never publish (they tend to contain details of the source machine)
+*_REPORT.md

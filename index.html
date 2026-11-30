@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#080a18" />
+    <title>Music Box</title>
+    <!-- 安裝成獨立 App 用的資訊檔與圖示（改圖示後把 ?v= 加一，已安裝的 App 才會更新） -->
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png?v=1" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23070a14'/><path d='M6 3h7v2H8v6.5a2.5 2.5 0 1 1-2-2.45z' fill='%237ce0ff'/></svg>"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="amb" aria-hidden="true">
+      <div id="art"></div>
+      <canvas id="live" width="16" height="9"></canvas>
+    </div>
+
+    <header>
+      <h1>Music Box</h1>
+      <span id="sleepInfo" class="c" role="status"></span>
+      <button id="menuBtn" class="ic" type="button" popovertarget="menu" aria-label="更多功能" title="更多功能">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="5" cy="12" r="2" />
+          <circle cx="12" cy="12" r="2" />
+          <circle cx="19" cy="12" r="2" />
+        </svg>
+      </button>
+    </header>
+
+    <div id="menu" popover>
+      <button id="installBtn" type="button" hidden>安裝成獨立 App</button>
+      <button id="exportBtn" type="button">匯出歌單備份</button>
+      <button id="importBtn" type="button">匯入歌單備份</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden />
+      <label>
+        睡眠定時
+        <select id="sleep">
+          <option value="0">關閉</option>
+          <option value="15">15 分鐘</option>
+          <option value="30">30 分鐘</option>
+          <option value="45">45 分鐘</option>
+          <option value="60">60 分鐘</option>
+          <option value="90">90 分鐘</option>
+        </select>
+      </label>
+      <label>
+        播放時螢幕保持亮著
+        <input id="awake" type="checkbox" />
+      </label>
+      <p id="awakeNote" class="c" hidden>這個網址不是加密連線，瀏覽器不提供螢幕保持亮著的功能</p>
+      <label title="每播一首歌，會把歌名和歌手名傳給歌詞庫 lrclib.net 去查；關掉就不查">
+        顯示歌詞
+        <input id="lyricsOn" type="checkbox" />
+      </label>
+      <button id="layoutResetBtn" type="button">還原版面</button>
+      <button id="keyBtn" type="button">YouTube 金鑰設定</button>
+    </div>
+
+    <main>
+      <!-- 歌單（預設在左欄上） -->
+      <section id="listsPanel" data-slot="a">
+        <button class="grip" type="button" aria-label="拖曳換位置" title="按住拖到另一個面板上，兩個交換位置"></button>
+        <h2>歌單</h2>
+        <form id="newList" class="bar">
+          <input name="n" placeholder="新歌單名稱" maxlength="40" required aria-label="新歌單名稱" />
+          <button aria-label="新增歌單">＋</button>
+        </form>
+        <ul id="lists" class="scroll"></ul>
+      </section>
+
+      <!-- 目前歌單的歌（預設在右欄） -->
+      <section id="tracksPanel" data-slot="d">
+        <button class="grip" type="button" aria-label="拖曳換位置" title="按住拖到另一個面板上，兩個交換位置"></button>
+        <div class="head">
+          <h2 id="listName" class="t">歌曲</h2>
+          <button id="renameBtn" class="x" type="button" aria-label="改歌單名稱" title="改歌單名稱" hidden>
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
+            </svg>
+          </button>
+          <button id="playAll" class="pri" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z" /></svg>
+            <span id="playLabel">播放</span>
+          </button>
+        </div>
+        <div class="bar">
+          <input id="filter" type="search" placeholder="在這個歌單裡找歌" aria-label="在這個歌單裡找歌" />
+          <span id="listMeta" class="c"></span>
+        </div>
+        <ol id="tracks" class="scroll"></ol>
+      </section>
+
+      <!-- 播放器（預設在中欄） -->
+      <section id="playerPanel" data-slot="c">
+        <button class="grip" type="button" aria-label="拖曳換位置" title="按住拖到另一個面板上，兩個交換位置"></button>
+        <div id="playerBox"><div id="player"></div></div>
+        <div id="nowT" class="t">還沒播放</div>
+        <div id="nowC" class="t c"></div>
+        <div class="ctl">
+          <button id="shuffleBtn" class="ic" type="button" aria-label="隨機播放" aria-pressed="false" title="隨機播放">
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.3 0 2.3-.5 3.1-1.3M21 7h-3.5c-1.3 0-2.3.5-3.1 1.3M18 4l3 3-3 3M18 14l3 3-3 3"
+              />
+            </svg>
+          </button>
+          <button id="prevBtn" class="ic" type="button" aria-label="上一首" title="上一首">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
+          </button>
+          <button id="toggleBtn" class="ic pri" type="button" aria-label="播放" title="播放／暫停（空白鍵）">
+            <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z" /></svg>
+            <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
+          </button>
+          <button id="nextBtn" class="ic" type="button" aria-label="下一首" title="下一首">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
+          </button>
+          <button id="repeatBtn" class="ic" type="button" aria-label="單曲循環" aria-pressed="false" title="單曲循環">
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3M11 10h1v4" />
+            </svg>
+          </button>
+        </div>
+        <!-- 歌詞：有時間軸的會跟著播放進度一句一句亮，點一句就跳到那裡 -->
+        <div id="lyrics" aria-label="歌詞" hidden></div>
+        <div id="lyricsBar" hidden>
+          <button id="lyricsSlower" type="button" title="歌詞出現得比唱的早，按這個讓歌詞晚一點">慢 0.5 秒</button>
+          <button id="lyricsReset" type="button" title="按一下把歌詞時間調回原本的">歌詞時間 0 秒</button>
+          <button id="lyricsFaster" type="button" title="歌詞出現得比唱的晚，按這個讓歌詞早一點">快 0.5 秒</button>
+          <button
+            id="lyricsAlign"
+            type="button"
+            aria-pressed="false"
+            title="影片前面有一段劇情或前奏時用：按下後，點現在正在唱的那一句，歌詞就對到現在"
+          >
+            對時
+          </button>
+          <a class="c" href="https://lrclib.net" target="_blank" rel="noopener">歌詞來源 LRCLIB</a>
+        </div>
+      </section>
+
+      <!-- 找歌（預設在左欄下） -->
+      <section id="findPanel" data-slot="b">
+        <button class="grip" type="button" aria-label="拖曳換位置" title="按住拖到另一個面板上，兩個交換位置"></button>
+        <h2>找歌</h2>
+        <form id="search" class="bar">
+          <input
+            name="q"
+            placeholder="搜尋歌名，或貼上 YouTube 連結"
+            required
+            aria-label="搜尋歌名或貼上 YouTube 連結"
+          />
+          <button>搜尋</button>
+        </form>
+        <p id="msg" role="status"></p>
+        <ul id="results" class="scroll"></ul>
+      </section>
+      <!-- 欄與欄中間的拖曳把手：寬視窗才出現，拖它調整左右兩欄的寬度，按兩下還原。
+           面板頂端的 .grip 是換位置用的；data-slot 是面板目前在哪一格（a 左欄上、b 左欄下、c 中欄、d 右欄） -->
+      <div
+        class="split"
+        data-col="lists"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="調整左欄寬度"
+        title="拖曳調整寬度，按兩下還原"
+        tabindex="0"
+      ></div>
+      <div
+        class="split"
+        data-col="side"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="調整右欄寬度"
+        title="拖曳調整寬度，按兩下還原"
+        tabindex="0"
+      ></div>
+    </main>
+
+    <dialog id="keyDlg">
+      <form method="dialog">
+        <h2>YouTube 搜尋金鑰</h2>
+        <ol>
+          <li>
+            到
+            <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener"
+              >Google Cloud 憑證頁</a
+            >
+            複製 API 金鑰
+          </li>
+          <li>貼在下面按儲存。金鑰只存在這個瀏覽器裡，備份檔不會帶出去</li>
+        </ol>
+        <input id="keyIn" type="password" autocomplete="off" placeholder="貼上金鑰" aria-label="YouTube API 金鑰" />
+        <p class="actions">
+          <button class="pri" value="save">儲存</button>
+          <button value="cancel">取消</button>
+        </p>
+      </form>
+    </dialog>
+
+    <dialog id="nameDlg">
+      <form method="dialog">
+        <h2>歌單名稱</h2>
+        <input id="nameIn" maxlength="40" required aria-label="歌單名稱" />
+        <p class="actions">
+          <button class="pri" value="save">儲存</button>
+          <button value="cancel" formnovalidate>取消</button>
+        </p>
+      </form>
+    </dialog>
+
+    <script src="app.js"></script>
+    <script src="https://www.youtube.com/iframe_api" async></script>
+  </body>
+</html>
