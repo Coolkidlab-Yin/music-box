@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Music Box 背景光",
-  "version": "1.0.0",
-  "description": "把 Music Box 播放器裡 YouTube 影片的畫面顏色交給 Music Box，讓背景即時跟著 MV 變色。只在本機的 Music Box 頁面裡生效，不連網、不收集任何資料。",
+  "version": "1.1.0",
+  "description": "把 Music Box 播放器裡 YouTube 影片的畫面顏色交給 Music Box，讓背景即時跟著 MV 變色。只在 Music Box 的頁面裡生效（本機與線上版），不連網、不收集任何資料。",
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/embed/*"],

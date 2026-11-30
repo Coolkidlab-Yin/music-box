@@ -119,6 +119,11 @@ header {
   margin-left: auto;
 }
 
+#ambBtn {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
 /* 左右兩欄的寬度可以拖（app.js 的「版面調整」把拖出來的值寫進 --col-lists、--col-side）；
    這裡再夾一次上下限，視窗變小時存下來的寬度才不會把中間那欄擠掉 */
 main {
@@ -723,6 +728,10 @@ dialog a {
   color: var(--acc);
 }
 
+dialog code {
+  white-space: nowrap;
+}
+
 /* 「儲存」在原始碼裡排第一個，按 Enter 才會是儲存；畫面上用反向排列放回右邊 */
 .actions {
   display: flex;
@@ -846,6 +855,11 @@ dialog a {
   input,
   select {
     font-size: 16px;
+  }
+
+  /* 手機和平板的瀏覽器裝不了擴充功能 */
+  #ambBtn {
+    display: none;
   }
 }
 

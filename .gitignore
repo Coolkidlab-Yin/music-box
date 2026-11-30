@@ -24,3 +24,6 @@ Thumbs.db
 
 # Vercel project link (created by `vercel deploy`, specific to one account)
 .vercel
+
+# Extension download for the hosted copy; built by the maintainer's sync script from ambient-extension/
+music-box-ambient.zip

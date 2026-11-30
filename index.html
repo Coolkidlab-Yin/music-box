@@ -23,6 +23,8 @@
     <header>
       <h1>Music Box</h1>
       <span id="sleepInfo" class="c" role="status"></span>
+      <!-- 背景光擴充功能的安裝入口：擴充功能開始傳畫面之後就收起來（app.js 的「即時背景」段） -->
+      <button id="ambBtn" type="button" title="裝一個 Chrome 擴充功能，背景就會即時跟著 MV 變色">安裝背景光</button>
       <button id="menuBtn" class="ic" type="button" popovertarget="menu" aria-label="更多功能" title="更多功能">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="5" cy="12" r="2" />
@@ -202,6 +204,28 @@
         <p class="actions">
           <button class="pri" value="save">儲存</button>
           <button value="cancel">取消</button>
+        </p>
+      </form>
+    </dialog>
+
+    <dialog id="ambDlg">
+      <form method="dialog">
+        <h2>讓背景跟著 MV 變色</h2>
+        <p class="c">
+          裝一個 Chrome 擴充功能，背景就會即時跟著影片畫面變色。沒裝的話，背景用歌曲封面的顏色。只支援電腦版 Chrome。
+        </p>
+        <ol>
+          <li><a href="https://music-box-two-ecru.vercel.app/music-box-ambient.zip">下載安裝檔</a>，解壓縮</li>
+          <li>在 Chrome 網址列貼上 <code>chrome://extensions</code>，按 Enter</li>
+          <li>打開右上角的「開發人員模式」</li>
+          <li>按「載入未封裝項目」，選剛才解壓縮出來的 <code>music-box-ambient</code> 資料夾</li>
+          <li>回到這個頁面重新整理，播一首歌</li>
+        </ol>
+        <p class="c">
+          擴充功能只在 Music Box 的頁面裡運作：把影片畫面縮成 16×9 個色塊交給頁面，不連網，也不儲存任何東西。
+        </p>
+        <p class="actions">
+          <button class="pri" value="close">關閉</button>
         </p>
       </form>
     </dialog>

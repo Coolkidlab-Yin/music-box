@@ -7,8 +7,9 @@
  * 做法參考開源的 Ambient light for YouTube（MIT，github.com/WesselKroos/youtube-ambilight）。
  */
 (() => {
-  /** 只在本機開的 Music Box 裡生效；其他網站嵌的 YouTube 影片一律不碰 */
-  const HOST_PAGE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+  /** 只在本機開的 Music Box 與線上版裡生效；其他網站嵌的 YouTube 影片一律不碰。
+   *  自己架線上版的話，把網址加在這裡，改完到 chrome://extensions 按重新載入 */
+  const HOST_PAGE = /^(http:\/\/(localhost|127\.0\.0\.1)(:\d+)?|https:\/\/music-box-two-ecru\.vercel\.app)$/;
   const COLS = 16;
   const ROWS = 9;
   /** 播放中多久取一次畫面 */

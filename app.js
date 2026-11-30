@@ -26,6 +26,8 @@ const SYNC_REV_STORE = 'musicbox.syncrev';
 const LAYOUT_STORE = 'musicbox.layout2';
 /** 第一版的版面設定：格子的排法不同（上下疊的那欄在右邊），不沿用，讀到就清掉 */
 const LAYOUT_STORE_OLD = 'musicbox.layout';
+/** 這個瀏覽器的背景光擴充功能運作過（'1'）：頂列的安裝入口就不再顯示 */
+const AMBIENT_SEEN_STORE = 'musicbox.ambient';
 
 // 歌單在電腦上的共用存檔（serve.pyw 提供）
 const SYNC_URL = 'api/playlists';
@@ -1057,7 +1059,11 @@ function onLiveFrame(event) {
 
   const started = !liveAt;
   liveAt = performance.now();
-  if (started) setLive(true);
+  if (started) {
+    setLive(true);
+    localStorage.setItem(AMBIENT_SEEN_STORE, '1');
+    $('#ambBtn').hidden = true;
+  }
   if (liveAt - liveTintAt > LIVE_TINT_MS) {
     liveTintAt = liveAt;
     syncWindowTint(canvas);
@@ -1548,6 +1554,8 @@ function bindEvents() {
   $('#lyricsReset').onclick = () => setLyricsOffset(0);
   $('#lyricsAlign').onclick = () => setLyricsAlign($('#lyricsAlign').ariaPressed !== 'true');
   setInterval(tickLyrics, LYRICS_TICK_MS);
+  $('#ambBtn').hidden = localStorage.getItem(AMBIENT_SEEN_STORE) === '1';
+  $('#ambBtn').onclick = () => $('#ambDlg').showModal();
   $('#keyBtn').onclick = () => {
     $('#menu').hidePopover();
     $('#keyIn').value = localStorage.getItem(API_KEY_STORE) || '';
