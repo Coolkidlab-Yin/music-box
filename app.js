@@ -38,6 +38,9 @@ const WAKE_RELEASE_MS = 10_000;
 
 const VIDEO_ID = /^[\w-]{11}$/;
 const VIDEO_ID_IN_URL = /(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/;
+const PLAYLIST_ID_IN_URL = /[?&]list=([\w-]+)/;
+// 貼播放清單連結時最多列出幾首（每 50 首呼叫一次 YouTube API）
+const PLAYLIST_MAX = 500;
 const NAME_MAX = 40;
 const IMPORT_MAX_BYTES = 20 * 1024 * 1024;
 const SLEEP_TICK_MS = 15_000;
@@ -542,36 +545,82 @@ async function lookupVideo(id) {
   return { id, title: id, channel: '' };
 }
 
+/**
+ * 呼叫 YouTube Data API。失敗時把原因顯示出來並回傳 null。
+ * @param {string} resource 例如 'search'、'playlistItems'
+ * @param {Record<string, string>} params
+ * @param {string} key
+ */
+async function youtubeApi(resource, params, key) {
+  const url = new URL(`https://www.googleapis.com/youtube/v3/${resource}`);
+  url.search = new URLSearchParams(params);
+  // 金鑰走標頭，不放在網址裡
+  const response = await fetch(url, { headers: { 'X-Goog-Api-Key': key } });
+  const body = await response.json();
+  if (response.ok) return body;
+  const reason = body.error?.errors?.[0]?.reason;
+  const known = {
+    quotaExceeded: '今天的搜尋額度用完了，台灣時間下午 4 點左右重算。貼連結加歌不受影響。',
+    playlistNotFound: '讀不到這份播放清單。只有公開或「不公開（有連結就能看）」的讀得到，私人的不行。',
+  };
+  say(known[reason] ?? `搜尋失敗：${body.error?.message || response.status}`);
+  return null;
+}
+
+/**
+ * 把一份播放清單裡的歌全部列出來。每 50 首呼叫一次 API，最多列 PLAYLIST_MAX 首。
+ * @returns {Promise<Track[]>}
+ */
+async function fetchPlaylist(listId, key) {
+  const tracks = [];
+  let pageToken = '';
+  do {
+    const body = await youtubeApi(
+      'playlistItems',
+      { part: 'snippet', maxResults: '50', playlistId: listId, ...(pageToken && { pageToken }) },
+      key,
+    );
+    if (!body) return [];
+    for (const { snippet } of body.items) {
+      // 被刪掉或設成私人的影片沒有上傳者欄位，播不了，跳過
+      if (!snippet.videoOwnerChannelTitle) continue;
+      tracks.push({ id: snippet.resourceId.videoId, title: snippet.title, channel: snippet.videoOwnerChannelTitle });
+    }
+    pageToken = body.nextPageToken ?? '';
+  } while (pageToken && tracks.length < PLAYLIST_MAX);
+  if (pageToken) say(`這份播放清單太長，只列出前 ${tracks.length} 首。`);
+  else say(tracks.length ? `這份播放清單有 ${tracks.length} 首。` : '這份播放清單裡沒有可以播的歌。');
+  return tracks;
+}
+
 /** @returns {Promise<Track[]>} */
 async function searchVideos(query) {
   const id = query.match(VIDEO_ID_IN_URL)?.[1];
+  const listId = query.match(PLAYLIST_ID_IN_URL)?.[1];
+  const key = localStorage.getItem(API_KEY_STORE);
+
+  // 連結裡帶播放清單就整份列出來。RD 開頭是 YouTube 自動產生的合輯，API 查不到，當成單支影片
+  if (listId && !listId.startsWith('RD')) {
+    if (key) {
+      const tracks = await fetchPlaylist(listId, key);
+      if (tracks.length || !id) return tracks;
+    } else {
+      say('要整份播放清單得先設定金鑰（右上角「⋯」裡的金鑰設定）。單支影片的連結不用金鑰。');
+      if (!id) return [];
+    }
+  }
   if (id) return [await lookupVideo(id)];
 
-  const key = localStorage.getItem(API_KEY_STORE);
   if (!key) {
     say('還沒設定金鑰，按右上角「⋯」裡的金鑰設定。貼 YouTube 連結則不用金鑰。');
     return [];
   }
-  const url = new URL('https://www.googleapis.com/youtube/v3/search');
-  url.search = new URLSearchParams({
-    part: 'snippet',
-    type: 'video',
-    videoEmbeddable: 'true',
-    maxResults: '12',
-    q: query,
-  });
-  // 金鑰走標頭，不放在網址裡
-  const response = await fetch(url, { headers: { 'X-Goog-Api-Key': key } });
-  const body = await response.json();
-  if (!response.ok) {
-    const reason = body.error?.errors?.[0]?.reason;
-    say(
-      reason === 'quotaExceeded'
-        ? '今天的搜尋額度用完了，台灣時間下午 4 點左右重算。貼連結加歌不受影響。'
-        : `搜尋失敗：${body.error?.message || response.status}`,
-    );
-    return [];
-  }
+  const body = await youtubeApi(
+    'search',
+    { part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '12', q: query },
+    key,
+  );
+  if (!body) return [];
   if (!body.items.length) say('找不到結果。');
   return body.items.map((item) => ({
     id: item.id.videoId,
@@ -580,8 +629,28 @@ async function searchVideos(query) {
   }));
 }
 
-/** @param {Track[]} tracks */
-function showResults(tracks) {
+/** 把搜尋結果一次全加進目前的歌單，已經在歌單裡的（和結果裡重複的）不重複加 */
+function addAllResults(tracks) {
+  const list = findList(state.current);
+  if (!list) return say('先在左邊建一個歌單。');
+  const have = new Set(list.tracks.map((t) => t.id));
+  const fresh = tracks.filter((t) => !have.has(t.id) && have.add(t.id));
+  list.tracks.push(...fresh);
+  savePlaylists();
+  render();
+  for (const button of document.querySelectorAll('#results button')) {
+    button.disabled = true;
+    if (button.className === 'add') button.textContent = '已加入';
+  }
+  const skipped = tracks.length - fresh.length;
+  say(`加了 ${fresh.length} 首到「${list.name}」${skipped ? `，另外 ${skipped} 首本來就有` : ''}。`);
+}
+
+/**
+ * @param {Track[]} tracks
+ * @param {boolean} [bulk] 多一顆「全部加入」（貼播放清單連結時用）
+ */
+function showResults(tracks, bulk = false) {
   const rows = tracks.map((track) =>
     el(
       'li',
@@ -604,6 +673,15 @@ function showResults(tracks) {
       }),
     ),
   );
+  if (bulk) {
+    const all = el('button', {
+      className: 'pri all',
+      type: 'button',
+      textContent: `全部加入（${tracks.length} 首）`,
+      onclick: () => addAllResults(tracks),
+    });
+    rows.unshift(el('li', { className: 'row' }, all));
+  }
   $('#results').replaceChildren(...rows);
 }
 
@@ -1473,9 +1551,10 @@ function bindEvents() {
     say('搜尋中…');
     showResults([]);
     try {
-      const tracks = await searchVideos(event.target.q.value.trim());
+      const query = event.target.q.value.trim();
+      const tracks = await searchVideos(query);
       if ($('#msg').textContent === '搜尋中…') say('');
-      showResults(tracks);
+      showResults(tracks, tracks.length > 1 && PLAYLIST_ID_IN_URL.test(query));
     } catch {
       say('連不上 YouTube，檢查網路後再試。');
     }

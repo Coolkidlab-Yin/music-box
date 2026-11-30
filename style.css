@@ -514,6 +514,11 @@ select:focus-visible {
   margin-left: auto;
 }
 
+/* 貼播放清單連結時，結果最上面那顆「全部加入」 */
+.row .all {
+  flex: 1;
+}
+
 #lists .main {
   justify-content: space-between;
 }
