@@ -612,6 +612,10 @@ select:focus-visible {
   height: 100%;
 }
 
+#playerBox:fullscreen {
+  border-radius: 0;
+}
+
 #nowT {
   font-size: 16px;
   font-weight: 600;
@@ -623,6 +627,18 @@ select:focus-visible {
   justify-content: center;
   gap: 10px;
   margin: 10px 0 0;
+}
+
+/* 歌名一行，右邊是全螢幕鍵（控制列在窄面板放不下第六顆） */
+.now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.now > div {
+  flex: 1;
+  min-width: 0;
 }
 
 #toggleBtn {

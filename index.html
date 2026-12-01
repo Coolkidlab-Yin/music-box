@@ -101,8 +101,17 @@
       <section id="playerPanel" data-slot="c">
         <button class="grip" type="button" aria-label="拖曳換位置" title="按住拖到另一個面板上，兩個交換位置"></button>
         <div id="playerBox"><div id="player"></div></div>
-        <div id="nowT" class="t">還沒播放</div>
-        <div id="nowC" class="t c"></div>
+        <div class="now">
+          <div>
+            <div id="nowT" class="t">還沒播放</div>
+            <div id="nowC" class="t c"></div>
+          </div>
+          <button id="fsBtn" class="ic" type="button" aria-label="影片全螢幕" title="影片全螢幕（F 鍵，按 Esc 離開）">
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </svg>
+          </button>
+        </div>
         <div class="ctl">
           <button id="shuffleBtn" class="ic" type="button" aria-label="隨機播放" aria-pressed="false" title="隨機播放">
             <svg class="line" viewBox="0 0 24 24" aria-hidden="true">

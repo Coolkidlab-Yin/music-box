@@ -1544,6 +1544,22 @@ function onSpaceKey(event) {
   if (event.type === 'keydown' && !event.repeat) togglePlay();
 }
 
+// 影片全螢幕：放大的是頁面自己的 #playerBox，不是 YouTube 的框，換歌時不會掉出全螢幕
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else
+    $('#playerBox')
+      .requestFullscreen()
+      .catch(() => say('這裡不能把影片放到全螢幕。'));
+}
+
+function onFullscreenKey(event) {
+  if (event.code !== 'KeyF' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.closest?.('input, select, textarea')) return;
+  if (document.querySelector('dialog[open], [popover]:popover-open')) return;
+  toggleFullscreen();
+}
+
 function bindEvents() {
   $('#newList').onsubmit = (event) => {
     event.preventDefault();
@@ -1664,6 +1680,10 @@ function bindEvents() {
     if ($('#nameDlg').returnValue === 'save') renameCurrentList($('#nameIn').value.trim());
   };
 
+  // iPhone 的瀏覽器不給網頁元素全螢幕，那裡就不顯示這顆
+  $('#fsBtn').hidden = !document.fullscreenEnabled;
+  $('#fsBtn').onclick = toggleFullscreen;
+  document.addEventListener('keydown', onFullscreenKey);
   document.addEventListener('keydown', onSpaceKey);
   document.addEventListener('keyup', onSpaceKey);
 
