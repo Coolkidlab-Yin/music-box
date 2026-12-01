@@ -1098,6 +1098,12 @@ function queueWindowTint() {
   tintTimer = setTimeout(syncWindowTint, TINT_DEBOUNCE_MS);
 }
 
+/** 視窗收掉標題列、只剩右上角視窗按鈕時，在 <html> 掛 .wco：樣式靠它把頂列變成拖曳把手並讓出按鈕的位置 */
+function syncOverlayMode() {
+  document.documentElement.classList.toggle('wco', Boolean(navigator.windowControlsOverlay?.visible));
+  queueWindowTint();
+}
+
 /* ========== 即時背景 ==========
    YouTube 的畫面在它自己的框裡，這一頁讀不到。瀏覽器裝了 ambient-extension 資料夾裡的小擴充功能時，
    它會在播放器的框裡把畫面縮成幾十個色塊傳出來；這裡收到就畫到背景上，顏色就即時跟著影片走。
@@ -1587,7 +1593,8 @@ function bindEvents() {
   setInterval(checkLiveStale, 1000);
   // 視窗大小變了、或收起/展開標題列時，要對色的那一塊也跟著變
   window.addEventListener('resize', queueWindowTint);
-  navigator.windowControlsOverlay?.addEventListener('geometrychange', queueWindowTint);
+  navigator.windowControlsOverlay?.addEventListener('geometrychange', syncOverlayMode);
+  syncOverlayMode();
   // 安裝成獨立 App：瀏覽器判斷可以安裝（且還沒裝）才會發這個事件，這時才把安裝鈕秀出來
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();

@@ -280,9 +280,53 @@ section {
   grid-area: find;
 }
 
-.scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+/* 捲軸：平常看不到，滑鼠移到那個區塊上（或鍵盤焦點在裡面）才浮出一條細的，沒有上下箭頭。
+   位置一直留著，所以浮出來時內容不會被擠動。觸控裝置沒有「移過去」這回事，維持系統自己的捲軸 */
+@media (hover: hover) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  /* 顏色放在變數裡、由捲動的區塊傳給捲軸：直接寫 :hover::-webkit-scrollbar-thumb 的話，
+     Chromium 在滑鼠移入移出時不會重畫捲軸，會停在第一次算出來的樣子 */
+  ::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background: var(--bar);
+  }
+
+  html,
+  .scroll {
+    --bar: transparent;
+  }
+
+  html:hover,
+  .scroll:hover,
+  .scroll:focus-within {
+    --bar: rgba(255, 255, 255, 0.3);
+  }
+}
+
+/* Firefox 不認上面那組，用標準屬性做同樣的事（Chromium 不能兩組都給：給了標準屬性，上面那組就失效） */
+@supports not selector(::-webkit-scrollbar) {
+  .scroll {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .scroll:hover,
+  .scroll:focus-within {
+    scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  }
 }
 
 .head {
@@ -914,8 +958,10 @@ dialog code {
   }
 }
 
-/* 安裝成 App 後視窗的標題列會收掉：頂列兼當拖曳視窗的把手，並讓出右上角的視窗按鈕 */
-@media (display-mode: window-controls-overlay) {
+/* 安裝成 App 後視窗的標題列會收掉：頂列兼當拖曳視窗的把手，並讓出右上角的視窗按鈕。
+   .wco 由 app.js 掛在 <html> 上（不用 display-mode 媒體查詢：Electron 這類外殼也有這種視窗，但那個查詢在它裡面不成立）；
+   包在 :where() 裡是為了不墊高優先度，規則的強弱跟原本一樣 */
+:where(.wco) {
   header {
     -webkit-app-region: drag;
     app-region: drag;
@@ -945,20 +991,22 @@ dialog code {
 }
 
 /* 迷你模式下頂列原本整個藏起來，但沒有標題列時視窗會沒地方抓，所以留一條細的 */
-@media (display-mode: window-controls-overlay) and (max-height: 520px) {
-  header {
-    display: flex;
-    min-height: env(titlebar-area-height, 32px);
-    padding-block: 0;
-  }
+@media (max-height: 520px) {
+  :where(.wco) {
+    header {
+      display: flex;
+      min-height: env(titlebar-area-height, 32px);
+      padding-block: 0;
+    }
 
-  #menuBtn,
-  #sleepInfo {
-    display: none;
-  }
+    #menuBtn,
+    #sleepInfo {
+      display: none;
+    }
 
-  h1 {
-    font-size: 13px;
+    h1 {
+      font-size: 13px;
+    }
   }
 }
 
