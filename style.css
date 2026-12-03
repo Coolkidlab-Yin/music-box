@@ -24,7 +24,9 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
+  /* 用 dvh 不用 vh：手機上 100vh 是網址列收起來時的高度，比看得到的畫面高，
+     iPod 模式和迷你模式（高度設 100dvh）會被這條撐高，整個版面往下偏、底部被切掉 */
+  min-height: 100dvh;
   background: #080a18;
   color: var(--text);
   font:
