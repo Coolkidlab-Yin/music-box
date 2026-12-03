@@ -141,6 +141,17 @@ main {
   width: 100%;
 }
 
+/* iPod 模式專用的外殼、主選單和點按輪：其他尺寸下外殼不算一層（main 照舊直接排在 body 裡），另外兩個不顯示 */
+#ipod {
+  display: contents;
+}
+
+#ipodMenu,
+#queuePanel,
+#wheel {
+  display: none;
+}
+
 /* 頁尾的出處連結（迷你模式不顯示） */
 footer {
   padding: 0 14px 10px;
@@ -971,6 +982,303 @@ dialog code {
 
   .ctl {
     margin: 6px 0 0;
+  }
+}
+
+/* ---------- iPod 模式 ----------
+   視窗窄又夠高（手機直向，或把電腦上的視窗縮窄）時整頁變成一台 iPod：外殼 #ipod、螢幕 main、點按輪 #wheel。
+   螢幕最上面一條標題列，接著是 MV，下面一次只顯示一頁（主選單、播放中的前後三首、歌單、歌曲、找歌，或歌名加歌詞）；
+   顯示哪一頁看 main 的 data-ipod。這條媒體查詢要跟 app.js 的 IPOD_MEDIA 一致 */
+@media (max-width: 600px) and (min-height: 521px) {
+  body {
+    display: grid;
+    place-items: center;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  header,
+  footer {
+    display: none;
+  }
+
+  /* 外殼：預設黑色，主選單的「外殼顏色」可以換成銀色（<html data-skin>） */
+  #ipod {
+    --shell: linear-gradient(165deg, #5d5f65, #3a3c41 45%, #26272b);
+    --wheel-bg: #131416;
+    --wheel-ink: #f2f2f4;
+    --ok: linear-gradient(160deg, #5a5c62, #3b3d42);
+    --gap: min(3dvh, 28px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap);
+    width: min(100vw, 430px);
+    height: min(100dvh, 900px);
+    padding: 16px 16px var(--gap);
+    border-radius: 36px;
+    background: var(--shell);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.35),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 30px 60px -20px rgba(0, 0, 0, 0.8);
+  }
+
+  [data-skin='silver'] #ipod {
+    --shell: linear-gradient(165deg, #f4f5f7, #d3d6da 45%, #b4b8be);
+    --wheel-bg: #fbfbfc;
+    --wheel-ink: #a3a6ad;
+    --ok: linear-gradient(160deg, #e3e5e8, #c2c5cb);
+  }
+
+  /* 螢幕 */
+  main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: clip;
+    border: 4px solid #050506;
+    border-radius: 12px;
+    background: linear-gradient(#151829, #0a0c18);
+  }
+
+  /* 標題列：字是現在這一頁的名字；有在播放時左邊多一個小三角 */
+  main::before {
+    content: attr(data-title);
+    flex: none;
+    padding: 3px 30px;
+    overflow: hidden;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.5);
+    background: linear-gradient(rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06));
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    order: -2; /* 排在播放器（order -1）前面 */
+  }
+
+  main:has(#toggleBtn[data-playing])::after {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 11px;
+    border-block: 5px solid transparent;
+    border-left: 8px solid var(--acc);
+  }
+
+  /* 螢幕裡的面板不再是一塊塊玻璃，一次只顯示一頁 */
+  main > section {
+    display: none;
+    padding: 8px 8px 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  main[data-ipod='menu'] #ipodMenu,
+  main[data-ipod='queue'] #queuePanel,
+  main[data-ipod='lists'] #listsPanel,
+  main[data-ipod='tracks'] #tracksPanel,
+  main[data-ipod='find'] #findPanel {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  /* 面板自己的標題跟螢幕標題列重複；歌曲頁上面那排（改名、從頭播放）也收掉，把高度留給歌曲列：
+     播放用點按輪，改歌單名稱到寬版面去改 */
+  main > section > h2,
+  #tracksPanel .head {
+    display: none;
+  }
+
+  main .bar {
+    margin-bottom: 6px;
+  }
+
+  main .bar input {
+    padding-block: 4px;
+  }
+
+  .row .txt {
+    line-height: 1.3;
+  }
+
+  /* 播放器：MV 固定在螢幕最上面（標題列下面），照正常比例佔滿螢幕寬；下面剩多少高度就給那一頁的清單。
+     控制鈕由點按輪代替，歌名和歌詞只在「歌詞」那一頁顯示 */
+  #playerPanel {
+    position: relative;
+    display: flex;
+    flex: none;
+    order: -1;
+    padding: 0;
+    border-bottom: 1px solid var(--edge);
+  }
+
+  #playerBox {
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .now,
+  .ctl,
+  #lyrics {
+    display: none;
+  }
+
+  /* 「歌詞」那一頁（data-ipod='now'）：MV 下面是歌名和歌詞，佔滿剩下的高度 */
+  main[data-ipod='now'] #playerPanel {
+    flex: 1;
+    min-height: 0;
+    border: 0;
+  }
+
+  main[data-ipod='now'] .now {
+    display: flex;
+    padding: 8px 10px 0;
+  }
+
+  main[data-ipod='now'] #lyrics {
+    display: block;
+    min-height: 0;
+    margin-top: 4px;
+    padding-block: 40px;
+  }
+
+  /* 「播放中」頁每一列右邊的小字（上一首、播放中、下一首） */
+  #queue .c {
+    flex: none;
+  }
+
+  /* 清單列排緊一點；點按輪選到的那一列是 iPod 的藍色反白 */
+  .row {
+    padding: 4px 6px;
+    border-radius: 6px;
+  }
+
+  .row img {
+    width: 48px;
+    height: 27px;
+    border-radius: 4px;
+  }
+
+  .row.sel {
+    background: linear-gradient(#58a6f7, #2a7be0);
+  }
+
+  .row.sel .t:not(.c),
+  .row.sel .c {
+    color: #fff;
+  }
+
+  #ipodMenu .main {
+    justify-content: space-between;
+    padding: 2px 4px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  #ipodMenu :is([data-go], [popovertarget])::after {
+    content: '›';
+    color: var(--dim);
+  }
+
+  #ipodMenu .sel .main::after {
+    color: #fff;
+  }
+
+  /* 「設定」開的是原本右上角那個選單，這裡放到畫面正中間 */
+  #menu {
+    inset: 0;
+    height: fit-content;
+    margin: auto;
+  }
+
+  /* 點按輪：四顆鍵貼在輪子的上下左右，中間一顆圓鍵。手指在輪子上的移動全部交給 app.js，不讓瀏覽器拿去捲頁面 */
+  #wheel {
+    position: relative;
+    display: block;
+    flex: none;
+    width: min(60vw, 250px, 36dvh);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--wheel-bg);
+    box-shadow:
+      inset 0 2px 3px rgba(255, 255, 255, 0.25),
+      inset 0 -3px 8px rgba(0, 0, 0, 0.25),
+      0 1px 1px rgba(255, 255, 255, 0.2);
+    touch-action: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #wheel button {
+    position: absolute;
+    padding: 10px 14px;
+    border: 0;
+    background: none;
+    color: var(--wheel-ink);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  #whMenu {
+    top: 3%;
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  #whPlay {
+    bottom: 3%;
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  #whPrev {
+    top: 50%;
+    left: 2%;
+    translate: 0 -50%;
+  }
+
+  #whNext {
+    top: 50%;
+    right: 2%;
+    translate: 0 -50%;
+  }
+
+  #wheel #whOk {
+    inset: 31%;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.4),
+      0 0 0 1px rgba(0, 0, 0, 0.25);
+  }
+
+  /* 沒有標題列的視窗（安裝成 App、桌面外殼）：抓外殼的邊就能拖視窗 */
+  :where(.wco) #ipod {
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+
+  :where(.wco) :is(main, #wheel) {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
   }
 }
 

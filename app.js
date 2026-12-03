@@ -8,7 +8,7 @@
  *
  * 段落順序：常數 → 小工具 → 狀態 → 畫面 → 歌單操作 → 播放 → YouTube 播放器 → 找歌
  *           → 拖曳 → 備份 → 睡眠定時 → 跨裝置同步 → 螢幕常亮 → 視窗配色 → 即時背景 → 歌詞 → 版面調整
- *           → 事件綁定與啟動
+ *           → iPod 模式 → 事件綁定與啟動
  *
  * @typedef {{id: string, title: string, channel: string}} Track  id 是 YouTube 影片代碼
  * @typedef {{id: string, name: string, tracks: Track[]}} Playlist
@@ -84,6 +84,22 @@ const SLOTS = ['a', 'b', 'c', 'd'];
 const DEFAULT_ORDER = ['lists', 'find', 'player', 'tracks'];
 /** 用鍵盤左右鍵調欄寬時一次移幾 px */
 const LAYOUT_KEY_STEP = 16;
+// iPod 模式：視窗多窄才變身（要跟 style.css 的同一條媒體查詢一致）
+const IPOD_MEDIA = '(max-width: 600px) and (min-height: 521px)';
+// 外殼顏色存在這台（'silver'，沒存就是黑色）
+const IPOD_SKIN_STORE = 'musicbox.ipod.skin';
+// 手指在點按輪上繞幾度算往下（上）一列；在「歌詞」那頁轉一格調多少音量
+const IPOD_STEP_DEG = 24;
+const IPOD_VOLUME_STEP = 5;
+// 螢幕上的每一頁：標題列的字（空的就用目前歌單的名字）、點按輪要選的是哪些列（空的代表這頁沒有清單）
+const IPOD_PAGES = {
+  menu: { title: 'Music Box', rows: '#ipodMenu .row' },
+  queue: { title: '播放中', rows: '#queue .row' },
+  lists: { title: '歌單', rows: '#lists .row' },
+  tracks: { title: '', rows: '#tracks .row' },
+  find: { title: '找歌', rows: '#results .row' },
+  now: { title: '歌詞', rows: '' },
+};
 
 /* ========== 小工具 ========== */
 
@@ -156,6 +172,9 @@ let lyrics = null;
 let lyricsFor = '';
 /** 現在亮的是第幾句；-1 是還沒唱到 */
 let lyricsLine = -1;
+/** iPod 螢幕從主選單一路點進來的路徑，最後一個是現在這頁；按 MENU 往回退一格 */
+let ipodPath = ['menu'];
+let ipodTitleTimer = 0;
 
 /** @returns {State} */
 function loadState() {
@@ -194,6 +213,7 @@ function render() {
   renderLists();
   renderTracks();
   renderNow();
+  renderQueue();
 }
 
 function renderLists() {
@@ -252,6 +272,7 @@ function renderNow() {
   $('#repeatBtn').ariaPressed = String(Boolean(state.repeat));
   $('#awake').checked = keepAwake();
   $('#lyricsOn').checked = lyricsOn();
+  renderIpodMenu();
   syncWindowTint();
   syncLyrics();
 }
@@ -1532,6 +1553,217 @@ function bindLayout() {
   };
 }
 
+/* ========== iPod 模式 ==========
+   視窗窄的時候整頁變成一台 iPod（外觀在 style.css）。螢幕上面固定是 MV，下面一次顯示一頁，頁面就是原本那幾個面板，
+   裡面的按鈕照舊能直接點；這一段只管「現在看哪一頁」和點按輪。 */
+
+const ipodMedia = matchMedia(IPOD_MEDIA);
+
+function ipodShow() {
+  const page = ipodPath.at(-1);
+  $('main').dataset.ipod = page;
+  $('main').dataset.title = IPOD_PAGES[page].title || $('#listName').textContent;
+  ipodMove(0);
+}
+
+/** 進到某一頁；那一頁已經在路徑上就退回去，不重複疊 */
+function ipodGo(page) {
+  const at = ipodPath.indexOf(page);
+  ipodPath = at < 0 ? [...ipodPath, page] : ipodPath.slice(0, at + 1);
+  ipodShow();
+}
+
+function ipodBack() {
+  if (ipodPath.length > 1) ipodPath.pop();
+  ipodShow();
+}
+
+/**
+ * 「播放中」那一頁：照實際會播的順序（隨機播放就是洗過的那一輪）列出上一首、正在播的、下一首。
+ * 點上一首、下一首就是換歌，點正在播的那首是播放或暫停。
+ */
+function renderQueue() {
+  const list = now && findList(now.listId);
+  const ids = list ? playOrder(list) : [];
+  const at = ids.indexOf(now?.vid);
+  const last = ids.length - 1;
+  const row = (label, vid, delta) => {
+    const track = list.tracks.find((t) => t.id === vid);
+    return el(
+      'li',
+      { className: 'row' + (delta ? '' : ' on') },
+      el(
+        'button',
+        { className: 'main', type: 'button', onclick: () => (delta ? step(delta) : togglePlay()) },
+        el('img', { src: thumb(vid), alt: '', width: 64, height: 36 }),
+        trackText(track),
+      ),
+      el('span', { className: 'c', textContent: label }),
+    );
+  };
+  const rows = [];
+  if (at < 0) rows.push(emptyRow('還沒播放，按 MENU 到歌單選一首。'));
+  else {
+    if (last > 0) rows.push(row('上一首', ids[at ? at - 1 : last], -1));
+    rows.push(row('播放中', ids[at], 0));
+    // 隨機播放整輪的最後一首之後會重新洗牌，下一首是哪首要到時候才知道
+    if (last > 0 && !(state.shuffle && at === last)) rows.push(row('下一首', ids[at < last ? at + 1 : 0], 1));
+  }
+  $('#queue').replaceChildren(...rows);
+  if (ipodPath.at(-1) === 'queue') ipodMove(0);
+}
+
+/**
+ * 點按輪轉了 delta 格：反白往下（正）或往上（負）移；「歌詞」那頁沒有清單，改成調音量。
+ * 清單重畫之後反白會不見，這時先落在正在播的那首（或目前的歌單）上，沒有就第一列。
+ */
+function ipodMove(delta) {
+  const { rows: selector } = IPOD_PAGES[ipodPath.at(-1)];
+  if (!selector) {
+    if (delta) ipodVolume(delta);
+    return;
+  }
+  const rows = [...document.querySelectorAll(selector)];
+  const at = rows.findIndex((row) => row.classList.contains('sel'));
+  const to =
+    at < 0
+      ? Math.max(
+          0,
+          rows.findIndex((row) => row.classList.contains('on')),
+        )
+      : Math.min(rows.length - 1, Math.max(0, at + delta));
+  rows[at]?.classList.remove('sel');
+  rows[to]?.classList.add('sel');
+  rows[to]?.scrollIntoView({ block: 'nearest' });
+}
+
+/** 音量顯示在標題列上，停手一下子就換回頁名。iPhone 的網頁不能調音量，那裡轉了沒有作用 */
+function ipodVolume(delta) {
+  if (!playerReady) return;
+  const volume = Math.min(100, Math.max(0, player.getVolume() + delta * IPOD_VOLUME_STEP));
+  player.unMute();
+  player.setVolume(volume);
+  $('main').dataset.title = `音量 ${volume}`;
+  clearTimeout(ipodTitleTimer);
+  ipodTitleTimer = setTimeout(ipodShow, 1200);
+}
+
+/** 中間那顆鍵：按下反白那一列的第一顆按鈕（進歌單、播這首、加入）；「歌詞」那頁是播放或暫停 */
+function ipodSelect() {
+  const { rows: selector } = IPOD_PAGES[ipodPath.at(-1)];
+  if (!selector) togglePlay();
+  else document.querySelector(`${selector}.sel button:not(:disabled)`)?.click();
+}
+
+/** 主選單上「隨機播放、單曲循環、外殼顏色」右邊那個字 */
+function renderIpodMenu() {
+  for (const button of document.querySelectorAll('#ipodMenu [data-press]')) {
+    button.lastElementChild.textContent = $(`#${button.dataset.press}`).ariaPressed === 'true' ? '開' : '關';
+  }
+  $('#ipodSkin').lastElementChild.textContent = document.documentElement.dataset.skin === 'silver' ? '銀' : '黑';
+}
+
+/** 手指（或滑鼠）按著點按輪繞圈：每繞 IPOD_STEP_DEG 度移一列 */
+function bindWheel() {
+  const wheel = $('#wheel');
+  let last = 0; // 上一次量到的角度
+  let pending = 0; // 轉了但還不滿一格的角度
+  let turned = false; // 這次按下之後有沒有轉到
+
+  const angleOf = (event) => {
+    const box = wheel.getBoundingClientRect();
+    const x = event.clientX - box.left - box.width / 2;
+    const y = event.clientY - box.top - box.height / 2;
+    return (Math.atan2(y, x) * 180) / Math.PI;
+  };
+  const onMove = (event) => {
+    const angle = angleOf(event);
+    // 角度在正左方會從 180 跳到 -180，補回一圈
+    pending += ((angle - last + 540) % 360) - 180;
+    last = angle;
+    const steps = Math.trunc(pending / IPOD_STEP_DEG);
+    if (!steps) return;
+    pending -= steps * IPOD_STEP_DEG;
+    turned = true;
+    ipodMove(steps);
+    navigator.vibrate?.(5);
+  };
+  const onUp = () => {
+    removeEventListener('pointermove', onMove);
+    removeEventListener('pointerup', onUp);
+    removeEventListener('pointercancel', onUp);
+  };
+
+  wheel.addEventListener('pointerdown', (event) => {
+    if (event.target.id === 'whOk') return;
+    last = angleOf(event);
+    pending = 0;
+    turned = false;
+    addEventListener('pointermove', onMove);
+    addEventListener('pointerup', onUp);
+    addEventListener('pointercancel', onUp);
+  });
+  // 轉完放開的那一下不算按鍵，不然手指停在 MENU 上就會被當成按了 MENU
+  wheel.addEventListener(
+    'click',
+    (event) => {
+      if (!turned) return;
+      turned = false;
+      event.stopPropagation();
+    },
+    true,
+  );
+  // 電腦上用滑鼠滾輪比較順手
+  wheel.addEventListener('wheel', (event) => ipodMove(Math.sign(event.deltaY)), { passive: true });
+}
+
+/** 鍵盤：上下鍵選、Enter 選取、Esc 回上一頁 */
+function onIpodKey(event) {
+  if (!ipodMedia.matches || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.closest?.('input, select, textarea')) return;
+  if (document.querySelector('dialog[open], [popover]:popover-open')) return;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    ipodMove(event.key === 'ArrowDown' ? 1 : -1);
+  } else if (event.key === 'Enter' && !event.target.closest?.('button')) {
+    ipodSelect();
+  } else if (event.key === 'Escape') {
+    ipodBack();
+  }
+}
+
+function bindIpod() {
+  document.documentElement.dataset.skin = localStorage.getItem(IPOD_SKIN_STORE) === 'silver' ? 'silver' : 'black';
+
+  $('#ipodMenu').onclick = (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.go) ipodGo(button.dataset.go);
+    if (button.dataset.press) $(`#${button.dataset.press}`).click();
+    if (button.id === 'ipodSkin') {
+      const skin = document.documentElement.dataset.skin === 'silver' ? 'black' : 'silver';
+      document.documentElement.dataset.skin = skin;
+      localStorage.setItem(IPOD_SKIN_STORE, skin);
+      renderIpodMenu();
+    }
+  };
+  // 跟 iPod 一樣：選了歌單就進那個歌單的歌，選了歌就進「播放中」（MV 下面是上一首、這一首、下一首）
+  $('#lists').addEventListener('click', (event) => {
+    if (ipodMedia.matches && event.target.closest('.main')) ipodGo('tracks');
+  });
+  $('#tracks').addEventListener('click', (event) => {
+    if (ipodMedia.matches && event.target.closest('.main')) ipodGo('queue');
+  });
+
+  $('#whMenu').onclick = ipodBack;
+  $('#whOk').onclick = ipodSelect;
+  $('#whPrev').onclick = () => step(-1);
+  $('#whNext').onclick = () => step(1);
+  $('#whPlay').onclick = togglePlay;
+  bindWheel();
+  document.addEventListener('keydown', onIpodKey);
+}
+
 /* ========== 事件綁定與啟動 ========== */
 
 function onSpaceKey(event) {
@@ -1603,6 +1835,7 @@ function bindEvents() {
     render();
   };
 
+  bindIpod();
   // 右上角選單
   bindLayout();
   window.addEventListener('message', onLiveFrame);
@@ -1710,6 +1943,9 @@ function start() {
   }
   bindEvents();
   render();
+  // 有上次播到的歌就從「播放中」開始，沒有就從主選單開始
+  if (now) ipodPath.push('queue');
+  ipodShow();
   revealPlaying('center');
   $('#awake').disabled = !canKeepAwake;
   $('#awakeNote').hidden = canKeepAwake;
