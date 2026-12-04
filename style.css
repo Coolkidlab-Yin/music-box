@@ -150,6 +150,7 @@ main {
 
 #ipodMenu,
 #queuePanel,
+#ipodGrip,
 #wheel {
   display: none;
 }
@@ -1272,15 +1273,25 @@ dialog code {
       0 0 0 1px rgba(0, 0, 0, 0.25);
   }
 
-  /* 沒有標題列的視窗（安裝成 App、桌面外殼）：抓外殼的邊就能拖視窗 */
-  :where(.wco) #ipod {
+  /* 沒有標題列的視窗（安裝成 App、桌面外殼）：螢幕和點按輪以外的地方都能抓著拖視窗，
+     包括外殼的邊、視窗比 iPod 大時外面那一圈，還有螢幕最上面那條標題列（習慣抓視窗的位置）。
+     標題列是 main::before，偽元素設 app-region 沒有作用，所以蓋一個真的元素 #ipodGrip 在上面，高度跟標題列一樣。
+     drag 只設在 body：可拖區域是照文件順序疊出來的，#ipod 再設一次會把排在它前面的 #menu 的 no-drag 蓋回去 */
+  :where(.wco) :is(body, #ipodGrip) {
     -webkit-app-region: drag;
     app-region: drag;
   }
 
-  :where(.wco) :is(main, #wheel) {
+  :where(.wco) :is(main, #wheel, #menu, dialog) {
     -webkit-app-region: no-drag;
     app-region: no-drag;
+  }
+
+  :where(.wco) #ipodGrip {
+    position: absolute;
+    inset: 0 0 auto;
+    display: block;
+    height: 27px;
   }
 }
 

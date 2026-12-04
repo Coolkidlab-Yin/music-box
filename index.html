@@ -67,6 +67,8 @@
          main 的 data-ipod 是 iPod 螢幕現在顯示哪一頁、data-title 是螢幕標題列的字（app.js 的「iPod 模式」在寫） -->
     <div id="ipod">
       <main data-ipod="menu" data-title="Music Box">
+        <!-- iPod 模式、視窗又沒有標題列時才出現：蓋在螢幕標題列上的透明把手，抓這裡拖視窗 -->
+        <div id="ipodGrip"></div>
         <!-- iPod 模式的主選單 -->
         <section id="ipodMenu">
           <ul class="scroll">
